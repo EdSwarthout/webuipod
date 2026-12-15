@@ -1,0 +1,8 @@
+# Local settings and secrets
+.env
+# Early experiments: reference only, never committed
+WIP/
+logs/
+# Editor lock files (Emacs)
+.#*
+*~

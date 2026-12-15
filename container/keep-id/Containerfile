@@ -1,0 +1,30 @@
+# keep-id layer for a component image (w_build): runs it as the host user, so that in the
+# rootless pod (--userns=keep-id) its files on the data mounts belong to you, not to a
+# subordinate UID. Generic: COMPONENT_DIRS names what the component writes outside its
+# data mounts (chowned to the user), COMPONENT_DIRS_SHALLOW what it only creates files in.
+#   open-webui: static/ (it copies its frontend assets there at startup, 2.7 MB) and
+#   /app/backend (.webui_secret_key, only when WEBUI_SECRET_KEY isn't set).
+# No literal user: USERID, USER_UID and USER_GID come from w_build (your user).
+ARG BASE
+FROM ${BASE}
+ARG USERID
+ARG USER_UID
+ARG USER_GID
+ARG COMPONENT_DIRS=""
+ARG COMPONENT_DIRS_SHALLOW=""
+USER root
+RUN set -eu; \
+    test -n "$USERID" && test -n "$USER_UID" && test -n "$USER_GID"; \
+    getent group "$USER_GID" >/dev/null || groupadd -g "$USER_GID" "$USERID"; \
+    if ! getent passwd "$USER_UID" >/dev/null; then \
+        useradd -M -d /tmp -u "$USER_UID" -g "$USER_GID" -s /bin/bash "$USERID"; \
+    fi; \
+    for d in $COMPONENT_DIRS; do \
+        test -d "$d" || { echo "keep-id: no directory $d in $BASE" >&2; exit 1; }; \
+        chown -R "$USER_UID:$USER_GID" "$d"; \
+    done; \
+    for d in $COMPONENT_DIRS_SHALLOW; do \
+        test -d "$d" || { echo "keep-id: no directory $d in $BASE" >&2; exit 1; }; \
+        chown "$USER_UID:$USER_GID" "$d"; \
+    done
+USER ${USER_UID}:${USER_GID}
