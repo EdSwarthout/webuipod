@@ -121,7 +121,7 @@ without one, recreate the pod: `w_rm`, then `w_up`. Data and homes are kept.
 | `w_up` | Build any image that is missing (desktop included), create the pod and secrets if missing, then (re)start every component and the desktop. Run it again after `w_build` or a settings change; data is kept |
 | `w_run COMP` | (Re)start one component (`open-webui`, `open-terminal`) |
 | `w_info` / `w_ps` | Settings and status / the pod's containers |
-| `w_logs [COMP] [-f]` | `podman logs` of a component (default `open-webui`) |
+| `w_logs [COMP] [OPTIONS]` | `podman logs` of a component (default `open-webui`), with its options, e.g. `-f`, `--tail 50` |
 | `w_exec COMP CMD...` | Run a command in a component |
 | `w_terminal_key` | Print Open Terminal's API key, to connect another client yourself |
 | `w_down` / `w_start` | Stop / start the whole pod, desktop included |
@@ -167,6 +167,7 @@ Put these in `.env` (mode 600, gitignored), or in a file named by `$w_dotenv`.
   `MACHINE_CONNECTIONS`: the terminal at `http://localhost:8000` with that key). Open
   WebUI stores the connection in its database on its first start. If you change the key
   later (`w_secrets -f`), update the connection under Admin Settings › Integrations.
+  `-f` also replaces `<pod>-webui-key`, which signs every Open WebUI user out.
 
 ## Tests
 

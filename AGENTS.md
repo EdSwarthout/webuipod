@@ -29,7 +29,9 @@ gitignored, and never committed.
   README row.
 
 ## Checks
-`bash tests/shellcheck.sh` (0 warnings) and `bash tests/test_env.sh` must pass. After a
+`bash tests/shellcheck.sh` (0 warnings) and `bash tests/test_env.sh` must pass; CI
+(`.github/workflows/tests.yml`) runs both with shellcheck 0.11.0. Without it (e.g. in the
+Open Terminal container): `pip install --user shellcheck-py==0.11.0.1`. After a
 change to how containers run, `w_up` plus `bash tests/smoke.sh` on a real pod (nested
 in a vnc-desktop-podman instance works; GPU only on a GPU host).
 

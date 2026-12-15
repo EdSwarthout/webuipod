@@ -188,5 +188,16 @@ else
     fail "w_build desktop" "$out"
 fi
 
+# 8. w_logs: the component is optional, also before options, which go to podman logs
+out=$(run_env 'w_logs; w_logs -f; w_logs open-terminal -f; w_logs open-terminal --tail 50')
+if [ "$out" = '[podman logs webui-open-webui]
+[podman logs -f webui-open-webui]
+[podman logs -f webui-open-terminal]
+[podman logs --tail 50 webui-open-terminal]' ]; then
+    pass "w_logs [COMP] [OPTIONS]: defaults to open-webui, also with only options"
+else
+    fail "w_logs" "$out"
+fi
+
 echo "$fails failed"
 [ "$fails" -eq 0 ]
