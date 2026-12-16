@@ -117,15 +117,21 @@ without one, recreate the pod: `w_rm`, then `w_up`. Data and homes are kept.
 | Command | What it does |
 |---------|--------------|
 | `w_build [COMP...]` | Pull the component images. For Open WebUI, also build `localhost/webuipod-open-webui:<tag>`, which adds the keep-id layer (`container/keep-id/Containerfile`). With `w_desktop`, also build the desktop (`desktop`: vnc-desktop-podman's `d_build` of its target and the layers it needs). Run it to update images |
-| `w_secrets [-f]` | Create the pod's secrets if missing (`-f`: replace them) |
-| `w_up` | Build any image that is missing (desktop included), create the pod and secrets if missing, then (re)start every component and the desktop. Run it again after `w_build` or a settings change; data is kept |
-| `w_run COMP` | (Re)start one component (`open-webui`, `open-terminal`) |
-| `w_info` / `w_ps` | Settings and status / the pod's containers |
+| `w_secrets [-f]` | Create the pod's secrets if missing (`-f`: replace them after `w_rm`) |
+| `w_secret_set NAME` | Store or replace `<pod>-NAME` (e.g. `openai-key`, `mcpo-key`) from TTY or stdin without printing it |
+| `w_up` | Build any image that is missing (desktop included), create the pod (or check existing ports) and secrets if missing, then (re)start every active component and the desktop. Run it again after `w_build` or a settings change; data is kept |
+| `w_update [COMP...]` | Pull/rebuild images, restart via `w_up`, and prune superseded `localhost/webuipod-*` image IDs |
+| `w_run COMP` | (Re)start one component (`open-webui`, `open-terminal`, or an enabled sidecar) |
+| `w_info` / `w_ps` / `w_pods` | Settings and status / this pod's containers / all pods and their containers |
+| `w_doctor` | Verify pod/containers, Open WebUI health, `$w_ollama_url`/`$w_openai_url` reachability from inside the pod, and CUDA |
+| `w_backup [FILE]` / `w_restore FILE` | Snapshot `webui.db` (via SQLite online backup), `uploads/`, and `vector_db/` skipping caches / restore while stopped |
+| `w_desktop_terminal` | Show status and live health of the desktop's bare-metal `install_open_terminal` |
+| `w_systemd [--print\|--install\|--uninstall]` | Print, install, or remove a rootless systemd user unit for `$w_pod` |
 | `w_logs [COMP] [OPTIONS]` | `podman logs` of a component (default `open-webui`), with its options, e.g. `-f`, `--tail 50` |
-| `w_exec COMP CMD...` | Run a command in a component |
+| `w_exec COMP CMD...` | Run a command in a component (`-it` on a TTY, `-i` when piped) |
 | `w_terminal_key` | Print Open Terminal's API key, to connect another client yourself |
 | `w_down` / `w_start` | Stop / start the whole pod, desktop included |
-| `w_rm [-f]` | Remove the pod and its containers. Data, the desktop's home and the secrets are kept |
+| `w_rm [-f] [--secrets]` | Remove the pod and its containers (`--secrets` also deletes `<pod>-*` secrets); data and homes are kept |
 
 ## Settings
 
@@ -144,7 +150,19 @@ Put these in `.env` (mode 600, gitignored), or in a file named by `$w_dotenv`.
 | `w_terminal_port` / `w_terminal_host_port` | `8000` / *(none)* | Open Terminal's port in the pod, and an optional host port for it |
 | `w_pod_ports` | `()` | More ports the pod publishes (on `w_bind`), for containers that join it, e.g. the neo4jpod project's databases: `(7474:7474 7687:7687)`. Fixed when the pod is created |
 | `w_desktop` / `w_desktop_target` / `w_vnc_rc` | *(none)* / *(none)* / `../vnc-desktop-podman/env.rc` | Desktop in the pod; with `w_desktop` set, `source env.rc` also loads vnc-desktop-podman's `d_*` commands for it (see above) |
+| `w_desktop_terminal` | `0` | Set `1` (with `w_desktop`) to seed the desktop's bare-metal `install_open_terminal` into `MACHINE_CONNECTIONS` |
+| `w_tls` / `w_tls_port` / `w_tls_image` / `w_tls_cert` / `w_tls_key` | `0` / `3443` / `caddy:2-alpine` / *(auto)* / *(auto)* | HTTPS reverse proxy sidecar in front of Open WebUI (`https://<host>:$w_tls_port`) |
+| `w_mcpo` / `w_mcpo_port` / `w_mcpo_image` / `w_mcpo_config` / `w_run_opts_mcpo` | `0` / `8002` / `mcpo:main` / *(seed empty)* / `()` | MCP-to-OpenAPI proxy sidecar (`http://localhost:$w_mcpo_port`, optional `<pod>-mcpo-key` secret) |
+| `w_llama` / `w_llama_port` / `w_llama_image` / `w_llama_model` / `w_llama_models_dir` / `w_llama_args` / `w_run_opts_llama` | `0` / `8003` / `llama.cpp:server-cuda` / *(none)* / `~/.cache/llama.cpp` / `()` / `()` | Local `llama-server` sidecar, auto-wired as Open WebUI's OpenAI backend when `w_openai_url` is empty |
+| `w_searxng` / `w_searxng_port` / `w_searxng_image` / `w_run_opts_searxng` | `0` / `8081` / `searxng:latest` / `()` | Private SearXNG web-search sidecar, auto-wired into Open WebUI RAG web search |
 | `w_run_opts_open_webui` / `w_run_opts_open_terminal` | `()` | Extra `podman run` options per component |
+
+## Optional sidecars
+
+- **HTTPS (`w_tls=1`):** runs a rootless Caddy container (`container/tls/env.rc`) terminating TLS on `w_tls_port` (`3443` -> `:8443`), so microphone/voice input and Web Crypto work over LAN (`w_bind=""`). Generates a self-signed cert under `w_data/tls/` unless `w_tls_cert`/`w_tls_key` are provided.
+- **MCP proxy (`w_mcpo=1`):** runs `mcpo` (`container/mcpo/env.rc`) on `127.0.0.1:8002` from `w_data/mcpo/config.json` (or `w_mcpo_config`); store an optional API key with `w_secret_set mcpo-key`.
+- **Local `llama-server` (`w_llama=1`):** mounts `w_llama_models_dir` read-only (`container/llama/env.rc`), serves `w_llama_model` on `127.0.0.1:8003/v1` with CDI GPU when using a `*cuda*` image, and wires `OPENAI_API_BASE_URL` automatically if `w_openai_url` is unset.
+- **Private web search (`w_searxng=1`):** runs SearXNG (`container/searxng/env.rc`) on `127.0.0.1:8081` with a generated `settings.yml` (mode 600) and enables `RAG_WEB_SEARCH_ENGINE=searxng` in Open WebUI.
 
 ## How it works
 

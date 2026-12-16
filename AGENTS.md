@@ -3,7 +3,8 @@
 Open WebUI and Open Terminal in a rootless podman pod (`--share net --userns=keep-id`),
 optionally with a vnc-desktop-podman desktop in the same pod. Bash helpers in `env.rc`
 (`w_*`, so the file can be sourced in the same shell as vnc-desktop-podman's `env.rc`,
-whose functions are `d_*`); `container/keep-id/Containerfile` (generic run-as-you layer);
+whose functions are `d_*`); `container/keep-id/Containerfile` (generic run-as-you layer)
+and optional sidecars (`container/{tls,mcpo,llama,searxng}/env.rc`);
 `tests/` (`shellcheck.sh`, `test_env.sh` stubbed podman, `smoke.sh` live pod);
 `README.md` (user guide). `WIP/` holds the early experiments: it is reference only,
 gitignored, and never committed.

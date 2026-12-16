@@ -67,3 +67,15 @@ Both `env.rc` and `README.md` advertised `w_terminal_tag=cuda`, but `_w_comp ope
 - **`w_rm` retry and arg validation (`env.rc`):** added `|| true` to `podman pod rm` inside the retry loop (so `set -e` callers don't abort before retrying) and rejected unknown arguments (`usage: w_rm [-f]`).
 - **`w_exec` non-TTY support (`env.rc`):** uses `-it` only when `[ -t 0 ] && [ -t 1 ]`, falling back to `-i` when piped.
 - **Kept as designed:** `w_pod_create` leaves an existing pod untouched (port changes are documented as `w_rm` then `w_up`), and `_w_vnc_load` preserves `vnc-desktop-podman`'s `d_bind` when `w_bind` is empty.
+
+## Suggested Features
+
+1. **Port-drift check on `w_up` (`w_pod_create`)**: inspect `.InfraConfig.PortBindings` when `$w_pod` already exists and fail clearly (`run w_rm, then w_up`) if `w_webui_port`, `w_terminal_host_port`, `w_pod_ports`, or `w_tls_port` changed since the pod was created.
+2. **Backend & GPU diagnostics (`w_doctor` + `tests/smoke.sh`)**: verify `$w_ollama_url`, `$w_openai_url`, and CUDA (`torch.cuda.is_available()` / `nvidia-smi -L`) from inside the running containers so network/routing or CUDA fallback issues are caught immediately.
+3. **Authenticated `w_openai_url` via Podman secret (`w_secret_set`)**: add `w_secret_set NAME` (silent prompt / stdin, never echoed) and inject `<pod>-openai-key` as `OPENAI_API_KEY` into `open-webui` when present.
+4. **State backup, restore, and clean upgrades (`w_backup`, `w_restore`, `w_update`)**: snapshot `webui.db` (via Python `sqlite3.Connection.backup`), `uploads/`, and `vector_db/` into a mode-600 `.tar.gz` skipping multi-GB caches; restore safely while stopped; rebuild/restart and prune superseded `localhost/webuipod-*` image IDs.
+5. **HTTPS on LAN (`container/tls/env.rc`, `w_tls=1`)**: optional Caddy TLS sidecar in the pod proxying `https://<host>:$w_tls_port` (`:8443` in pod) to `127.0.0.1:8080` using provided or self-signed certs so voice/clipboard/Web Crypto work over LAN.
+6. **Desktop `install_open_terminal` wiring (`w_desktop_terminal`)**: read `$d_home/.config/open-terminal/config.toml` from `w_desktop` and include `desktop-terminal` in `MACHINE_CONNECTIONS` when `w_desktop_terminal=1`, plus a `w_desktop_terminal` status/health helper (never printing keys).
+7. **Pluggable sidecars (`container/{mcpo,llama,searxng}/env.rc`)**: modular `container/<feature>/env.rc` hooks (`_w_comp_extra`, `_w_ports_extra`, `_w_prep_comp`, `_w_info_extra`) for `mcpo` (MCP-to-OpenAPI proxy), `llama-server` (`llama.cpp` CUDA/CPU server auto-wired as OpenAI backend), and `searxng` (private web search auto-wired into Open WebUI).
+8. **Boot persistence (`w_systemd`)**: print, install, or uninstall a rootless systemd user service (`webuipod-$w_pod.service`) with a `loginctl enable-linger` check.
+9. **Multi-pod ergonomics (`w_pods` + `w_rm --secrets`)**: list all pods and their containers (`-infra$` filtered) and allow `w_rm --secrets` to remove `<pod>-*` secrets alongside the pod.
