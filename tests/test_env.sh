@@ -23,9 +23,14 @@ run_env() {
         podman() {
             case "$1 ${2:-}" in
                 "pod exists") [[ " ${STUB_PODS:-} " == *" $3 "* ]]; return ;;
+                "pod ps") return 0 ;;
+                "pod rm") [ -n "${STUB_RM_FAIL:-}" ] && { STUB_RM_FAIL=; return 1; }; STUB_PODS=; return 0 ;;
+                "container exists") [[ " ${STUB_CONTAINERS:-} " == *" $3 "* ]]; return ;;
+                "ps -a") [ -n "${STUB_PS:-}" ] && printf '%b' "$STUB_PS"; return 0 ;;
                 "secret exists") [[ " ${STUB_SECRETS:-} " == *" $3 "* ]]; return ;;
                 "image exists") [[ " ${STUB_IMAGES:-} " == *" $3 "* ]]; return ;;
                 "secret create") echo "[podman secret create $3 <$(wc -c)>]" >&2; return ;;
+                "secret rm") return 0 ;;
                 "secret inspect") printf %s TERMKEY; return ;;
             esac
             echo "[podman $*]" >&2
@@ -45,9 +50,9 @@ if grep -Fq '[podman pod create --name webui --share net --userns=keep-id -p 127
 else
     fail "w_pod_create" "$out"
 fi
-out=$(run_env 'w_pod_ports=(7471:7471 7681:7681); w_bind=127.0.0.1; w_pod_create')
-if grep -Fq '[podman pod create --name webui --share net --userns=keep-id -p 127.0.0.1:3000:8080 -p 127.0.0.1:7471:7471 -p 127.0.0.1:7681:7681]' <<< "$out"; then
-    pass "w_pod_create publishes w_pod_ports (on w_bind)"
+out=$(run_env 'w_pod_ports=(7474 7471:7471 10.0.0.1:7681:7681); w_bind=127.0.0.1; w_pod_create')
+if grep -Fq '[podman pod create --name webui --share net --userns=keep-id -p 127.0.0.1:3000:8080 -p 127.0.0.1::7474 -p 127.0.0.1:7471:7471 -p 10.0.0.1:7681:7681]' <<< "$out"; then
+    pass "w_pod_create publishes w_pod_ports (bare, HOST:CONTAINER, IP-prefixed on w_bind)"
 else
     fail "w_pod_create w_pod_ports" "$out"
 fi
@@ -87,8 +92,8 @@ if grep -Fq -- "--pod webui --replace --name webui-open-webui" <<< "$out" \
    && ! grep -Fq -- 'nvidia.com/gpu' <<< "$out" \
    && grep -Fq -- '--secret webui-terminal-key,type=mount,target=/run/secrets/terminal-key' <<< "$out" \
    && grep -Fq -- 'ghcr.io/open-webui/open-terminal:openshift run --host 0.0.0.0 --port 8000 --cwd /workspace' <<< "$out" \
-   && [ -d "$tmp/data/open-webui" ] && [ -d "$tmp/data/workspace" ]; then
-    pass "w_run: pod, user, secrets by reference, data mounts, terminal command"
+   && [ -d "$tmp/data/open-webui" ] && [ -d "$tmp/data/open-webui/home" ] && [ -d "$tmp/data/workspace" ]; then
+    pass "w_run: pod, user, secrets by reference, data mounts, home dir, terminal command"
 else
     fail "w_run" "$out"
 fi
@@ -97,6 +102,12 @@ if grep -Fq -- '--device nvidia.com/gpu=all' <<< "$out" && ! grep -Fq MACHINE_CO
     pass "w_run open-webui: GPU with w_gpu=1, no terminal connection without open-terminal"
 else
     fail "w_run gpu" "$out"
+fi
+out=$(run_env 'export STUB_PODS=webui STUB_IMAGES=ghcr.io/open-webui/open-terminal:cuda; w_terminal_tag=cuda w_gpu=1 w_run open-terminal')
+if grep -Fq -- '--device nvidia.com/gpu=all' <<< "$out"; then
+    pass "w_run open-terminal: GPU attached for cuda tag"
+else
+    fail "w_run open-terminal cuda" "$out"
 fi
 out=$(run_env 'export STUB_PODS=webui; w_run open-webui || echo rc=$?')
 grep -Fq 'no image localhost/webuipod-open-webui:cuda (run w_build open-webui)' <<< "$out" \
@@ -197,6 +208,34 @@ if [ "$out" = '[podman logs webui-open-webui]
     pass "w_logs [COMP] [OPTIONS]: defaults to open-webui, also with only options"
 else
     fail "w_logs" "$out"
+fi
+
+# 9. w_secrets validation, empty-key guard, container check on -f; w_info; w_rm; w_exec
+out_sec_arg=$(run_env 'w_secrets --force || echo rc=$?')
+out_sec_inuse=$(run_env 'export STUB_CONTAINERS=webui-open-webui; w_secrets -f || echo rc=$?')
+out_sec_ok=$(run_env 'export STUB_SECRETS="webui-webui-key webui-terminal-key webui-machines"; w_secrets -f && echo rc=0 || echo rc=$?')
+out_sec_empty=$(run_env 'openssl() { true; }; export -f openssl; w_secrets || echo rc=$?')
+if grep -Fq 'usage: w_secrets [-f]' <<< "$out_sec_arg" && grep -Fq 'rc=1' <<< "$out_sec_arg" \
+   && grep -Fq 'container webui-open-webui still uses the secrets: run w_rm first' <<< "$out_sec_inuse" && grep -Fq 'rc=1' <<< "$out_sec_inuse" \
+   && grep -Fq 'w_secrets: created webui-webui-key' <<< "$out_sec_ok" && grep -Fq 'rc=0' <<< "$out_sec_ok" \
+   && grep -Fq 'empty key generated' <<< "$out_sec_empty" && ! grep -Fq 'podman secret create' <<< "$out_sec_empty"; then
+    pass "w_secrets: rejects unknown args, refuses -f while containers exist, rotates when clean, rejects empty keys"
+else
+    fail "w_secrets edge cases" "arg=$out_sec_arg | inuse=$out_sec_inuse | ok=$out_sec_ok | empty=$out_sec_empty"
+fi
+
+out_info=$(run_env 'export STUB_PODS=my-infra STUB_PS="  my-infra-infra\tUp\n  my-infra-open-webui\tUp\n"; w_pod=my-infra w_bind=127.0.0.1: w_info')
+out_rm_bad=$(run_env 'w_rm --force || echo rc=$?')
+out_rm_retry=$(run_env 'export STUB_PODS=webui STUB_RM_FAIL=1; w_rm -f && echo rc=0 || echo rc=$?')
+out_exec=$(run_env 'w_exec open-terminal echo hi </dev/null')
+if grep -Fq 'my-infra-open-webui' <<< "$out_info" && ! grep -Fq 'my-infra-infra' <<< "$out_info" \
+   && grep -Fq 'open:     http://127.0.0.1:3000' <<< "$out_info" \
+   && grep -Fq 'usage: w_rm [-f]' <<< "$out_rm_bad" && grep -Fq 'rc=1' <<< "$out_rm_bad" \
+   && grep -Fq 'removed pod webui' <<< "$out_rm_retry" && grep -Fq 'rc=0' <<< "$out_rm_retry" \
+   && grep -Fq '[podman exec -i webui-open-terminal echo hi]' <<< "$out_exec"; then
+    pass "w_info (-infra\$ anchor, trailing :), w_rm (usage, retry under set -e), w_exec (non-tty -i)"
+else
+    fail "w_info/w_rm/w_exec" "info=$out_info | bad=$out_rm_bad | retry=$out_rm_retry | exec=$out_exec"
 fi
 
 echo "$fails failed"

@@ -15,9 +15,15 @@ ARG COMPONENT_DIRS_SHALLOW=""
 USER root
 RUN set -eu; \
     test -n "$USERID" && test -n "$USER_UID" && test -n "$USER_GID"; \
-    getent group "$USER_GID" >/dev/null || groupadd -g "$USER_GID" "$USERID"; \
+    if ! getent group "$USER_GID" >/dev/null; then \
+        gname="$USERID"; \
+        getent group "$gname" >/dev/null && gname="u${USER_GID}"; \
+        groupadd -g "$USER_GID" "$gname"; \
+    fi; \
     if ! getent passwd "$USER_UID" >/dev/null; then \
-        useradd -M -d /tmp -u "$USER_UID" -g "$USER_GID" -s /bin/bash "$USERID"; \
+        uname="$USERID"; \
+        getent passwd "$uname" >/dev/null && uname="u${USER_UID}"; \
+        useradd -M -d /tmp -u "$USER_UID" -g "$USER_GID" -s /bin/bash "$uname"; \
     fi; \
     for d in $COMPONENT_DIRS; do \
         test -d "$d" || { echo "keep-id: no directory $d in $BASE" >&2; exit 1; }; \

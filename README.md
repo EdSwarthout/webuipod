@@ -139,7 +139,7 @@ Put these in `.env` (mode 600, gitignored), or in a file named by `$w_dotenv`.
 | `w_comps` | `(open-webui open-terminal)` | Components `w_up` runs |
 | `w_webui_tag` / `w_webui_port` | `cuda` / `3000` | Open WebUI image tag (`main`: CPU only, smaller) and host port |
 | `w_ollama_url` / `w_openai_url` | *(none)* | Model backends: `OLLAMA_BASE_URL`, `OPENAI_API_BASE_URL` |
-| `w_gpu` | `auto` | NVIDIA GPU for the `cuda` image: `auto` (when the host has a CDI spec), `1`, `0` |
+| `w_gpu` | `auto` | NVIDIA GPU for `cuda` images (`open-webui` and `open-terminal`): `auto` (when the host has a CDI spec), `1`, `0` |
 | `w_terminal_tag` | `openshift` | Open Terminal image: `openshift` (minimal, non-root), `slim`, `alpine`, `latest` (full toolkit), `cuda`, `agents` |
 | `w_terminal_port` / `w_terminal_host_port` | `8000` / *(none)* | Open Terminal's port in the pod, and an optional host port for it |
 | `w_pod_ports` | `()` | More ports the pod publishes (on `w_bind`), for containers that join it, e.g. the neo4jpod project's databases: `(7474:7474 7687:7687)`. Fixed when the pod is created |
@@ -166,7 +166,7 @@ Put these in `.env` (mode 600, gitignored), or in a file named by `$w_dotenv`.
   mounted as a file, `OPEN_TERMINAL_API_KEY_FILE`) and `<pod>-machines` (Open WebUI's
   `MACHINE_CONNECTIONS`: the terminal at `http://localhost:8000` with that key). Open
   WebUI stores the connection in its database on its first start. If you change the key
-  later (`w_secrets -f`), update the connection under Admin Settings › Integrations.
+  later (`w_rm` first if containers exist, then `w_secrets -f`), update the connection under Admin Settings › Integrations.
   `-f` also replaces `<pod>-webui-key`, which signs every Open WebUI user out.
 
 ## Tests
