@@ -390,6 +390,7 @@ out_side=$(run_env "
 if grep -Fq 'ports=127.0.0.1:3000:8080 127.0.0.1:3443:8443' <<< "$out_side" \
    && [ -f "$tmp/side_data/tls/Caddyfile" ] && [ -s "$tmp/side_data/tls/cert.pem" ] \
    && [ -f "$tmp/side_data/mcpo/config.json" ] \
+   && grep -Fq 'mcp-server-time' "$tmp/side_data/mcpo/config.json" \
    && grep -Fq -- '--secret webui-mcpo-key,type=env,target=MCPO_API_KEY' <<< "$out_side" \
    && grep -Fq -- 'OPENAI_API_BASE_URL=http://localhost:8003/v1' <<< "$out_side" \
    && grep -Fq -- '--device nvidia.com/gpu=all' <<< "$out_side" \
@@ -403,6 +404,34 @@ if grep -Fq 'ports=127.0.0.1:3000:8080 127.0.0.1:3443:8443' <<< "$out_side" \
     pass "sidecars (tls, mcpo, llama, searxng) wire into open-webui, prep configs, and survive re-source"
 else
     fail "sidecars" "$out_side"
+fi
+
+# 16b. mcpo config validation (empty mcpServers and invalid w_mcpo_config)
+mkdir -p "$tmp/mcpo_empty/mcpo" "$tmp/mcpo_keep/mcpo"
+printf '{"mcpServers":{}}\n' > "$tmp/mcpo_empty/mcpo/config.json"
+printf '{"mcpServers":{"time":{"command":"uvx","args":["mcp-server-time"]}}}\n' > "$tmp/mcpo_keep/mcpo/config.json"
+printf '{bad json\n' > "$tmp/bad_mcpo.json"
+out_mcpo_empty=$(run_env "
+    export STUB_PODS=webui STUB_IMAGES='ghcr.io/open-webui/mcpo:main'
+    w_mcpo=1
+    source '$repo/env.rc'
+    w_data='$tmp/mcpo_empty'
+    if w_run mcpo; then echo UNEXPECTED_OK; else echo RC=\$?; fi")
+out_mcpo_bad=$(run_env "
+    export STUB_PODS=webui STUB_IMAGES='ghcr.io/open-webui/mcpo:main'
+    w_mcpo=1 w_mcpo_config='$tmp/bad_mcpo.json'
+    source '$repo/env.rc'
+    w_data='$tmp/mcpo_keep'
+    if w_run mcpo; then echo UNEXPECTED_OK; else echo RC=\$?; fi")
+if grep -Fq 'RC=1' <<< "$out_mcpo_empty" \
+   && grep -Fq 'must define at least one entry in mcpServers' <<< "$out_mcpo_empty" \
+   && ! grep -Fq '[podman run ' <<< "$out_mcpo_empty" \
+   && grep -Fq 'RC=1' <<< "$out_mcpo_bad" \
+   && grep -Fq 'invalid JSON' <<< "$out_mcpo_bad" \
+   && grep -Fq 'mcp-server-time' "$tmp/mcpo_keep/mcpo/config.json"; then
+    pass "mcpo validation rejects empty mcpServers and invalid w_mcpo_config without overwriting existing config"
+else
+    fail "mcpo validation" "empty=$out_mcpo_empty | bad=$out_mcpo_bad"
 fi
 
 # 17. w_systemd and w_pods / w_rm --secrets

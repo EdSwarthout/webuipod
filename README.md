@@ -152,7 +152,7 @@ Put these in `.env` (mode 600, gitignored), or in a file named by `$w_dotenv`.
 | `w_desktop` / `w_desktop_target` / `w_vnc_rc` | *(none)* / *(none)* / `../vnc-desktop-podman/env.rc` | Desktop in the pod; with `w_desktop` set, `source env.rc` also loads vnc-desktop-podman's `d_*` commands for it (see above) |
 | `w_desktop_terminal` | `0` | Set `1` (with `w_desktop`) to seed the desktop's bare-metal `install_open_terminal` into `MACHINE_CONNECTIONS` |
 | `w_tls` / `w_tls_port` / `w_tls_image` / `w_tls_cert` / `w_tls_key` | `0` / `3443` / `caddy:2-alpine` / *(auto)* / *(auto)* | HTTPS reverse proxy sidecar in front of Open WebUI (`https://<host>:$w_tls_port`) |
-| `w_mcpo` / `w_mcpo_port` / `w_mcpo_image` / `w_mcpo_config` / `w_run_opts_mcpo` | `0` / `8002` / `mcpo:main` / *(seed empty)* / `()` | MCP-to-OpenAPI proxy sidecar (`http://localhost:$w_mcpo_port`, optional `<pod>-mcpo-key` secret) |
+| `w_mcpo` / `w_mcpo_port` / `w_mcpo_image` / `w_mcpo_config` / `w_run_opts_mcpo` | `0` / `8002` / `mcpo:main` / *(seeds `time`)* / `()` | MCP-to-OpenAPI proxy sidecar (`http://localhost:$w_mcpo_port`, optional `<pod>-mcpo-key` secret) |
 | `w_llama` / `w_llama_port` / `w_llama_image` / `w_llama_model` / `w_llama_models_dir` / `w_llama_args` / `w_run_opts_llama` | `0` / `8003` / `llama.cpp:server-cuda` / *(none)* / `~/.cache/llama.cpp` / `()` / `()` | Local `llama-server` sidecar, auto-wired as Open WebUI's OpenAI backend when `w_openai_url` is empty |
 | `w_searxng` / `w_searxng_port` / `w_searxng_image` / `w_run_opts_searxng` | `0` / `8081` / `searxng:latest` / `()` | Private SearXNG web-search sidecar, auto-wired into Open WebUI RAG web search |
 | `w_run_opts_open_webui` / `w_run_opts_open_terminal` | `()` | Extra `podman run` options per component |
@@ -160,7 +160,7 @@ Put these in `.env` (mode 600, gitignored), or in a file named by `$w_dotenv`.
 ## Optional sidecars
 
 - **HTTPS (`w_tls=1`):** runs a rootless Caddy container (`container/tls/env.rc`) terminating TLS on `w_tls_port` (`3443` -> `:8443`), so microphone/voice input and Web Crypto work over LAN (`w_bind=""`). Generates a self-signed cert under `w_data/tls/` unless `w_tls_cert`/`w_tls_key` are provided.
-- **MCP proxy (`w_mcpo=1`):** runs `mcpo` (`container/mcpo/env.rc`) on `127.0.0.1:8002` from `w_data/mcpo/config.json` (or `w_mcpo_config`); store an optional API key with `w_secret_set mcpo-key`.
+- **MCP proxy (`w_mcpo=1`):** runs `mcpo` (`container/mcpo/env.rc`) on `127.0.0.1:8002` from `w_data/mcpo/config.json` (or `w_mcpo_config`); when `w_mcpo_config` is unset and `w_data/mcpo/config.json` does not exist, it seeds a working `time` (`mcp-server-time`) server because `mcpo` requires at least one entry in `mcpServers`, and `w_run mcpo` validates that `mcpServers` is non-empty before starting the container. Store an optional API key with `w_secret_set mcpo-key`.
 - **Local `llama-server` (`w_llama=1`):** mounts `w_llama_models_dir` read-only (`container/llama/env.rc`), serves `w_llama_model` on `127.0.0.1:8003/v1` with CDI GPU when using a `*cuda*` image, and wires `OPENAI_API_BASE_URL` automatically if `w_openai_url` is unset.
 - **Private web search (`w_searxng=1`):** runs SearXNG (`container/searxng/env.rc`) on `127.0.0.1:8081` with a generated `settings.yml` (mode 600) and enables `RAG_WEB_SEARCH_ENGINE=searxng` in Open WebUI.
 
