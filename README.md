@@ -136,6 +136,7 @@ without one, recreate the pod: `w_rm`, then `w_up`. Data and homes are kept.
 ## Settings
 
 Put these in `.env` (mode 600, gitignored), or in a file named by `$w_dotenv`.
+See [`.env.example`](.env.example) for a template with all defaults commented out (`cp .env.example .env && chmod 600 .env`).
 
 | Setting | Default | Purpose |
 |---------|---------|---------|
