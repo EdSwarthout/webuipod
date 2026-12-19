@@ -102,7 +102,7 @@ With `w_desktop` set in `.env`, `source env.rc` also loads vnc-desktop-podman's 
 into your shell and points it at the pod's desktop: that instance is selected, with
 `d_target`, `d_bind` and `d_pod` set to match. So its commands work straight away: `d_novnc` or `d_vnc` to open
 the desktop, `d_ssh`, `d_exec`, `d_logs`, `d_info`. Every `d_run` in that shell goes to
-the pod; set `d_pod=` first to start some other instance outside it. Inside the desktop:
+the pod; set `d_pod=` first (or re-source vnc-desktop-podman's `env.rc`) to start some other instance outside it. Inside the desktop:
 
 - Chrome opens Open WebUI at `http://localhost:8080`.
 - `install_app_tether` installs [Open WebUI Tether](https://github.com/open-webui/tether),
