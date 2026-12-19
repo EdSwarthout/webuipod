@@ -105,7 +105,7 @@ the desktop, `d_ssh`, `d_exec`, `d_logs`, `d_info`. Every `d_run` in that shell 
 the pod; set `d_pod=` first to start some other instance outside it. Inside the desktop:
 
 - Chrome opens Open WebUI at `http://localhost:8080`.
-- `install_tether_desktop` installs [Open WebUI Tether](https://github.com/open-webui/tether),
+- `install_app_tether` installs [Open WebUI Tether](https://github.com/open-webui/tether),
   the desktop companion. Connect it to `http://localhost:8080` and sign in. The desktop
   then becomes one of Open WebUI's machines, with its own Open Terminal, next to the
   Open Terminal container. Tether runs its terminal on a Unix socket, so nothing clashes
@@ -127,7 +127,7 @@ without one, recreate the pod: `w_rm`, then `w_up`. Data and homes are kept.
 | `w_info` / `w_ps` / `w_pods` | Settings and status / this pod's containers / all pods and their containers |
 | `w_doctor` | Verify pod/containers, Open WebUI health, `$w_ollama_url`/`$w_openai_url` reachability from inside the pod, and CUDA |
 | `w_backup [FILE]` / `w_restore FILE` | Snapshot `webui.db` (via SQLite online backup), `uploads/`, and `vector_db/` skipping caches / restore while stopped |
-| `w_desktop_terminal` | Show status and live health of the desktop's bare-metal `install_open_terminal` |
+| `w_desktop_terminal` | Show status and live health of the desktop's bare-metal `install_server_openterminal` |
 | `w_systemd [--print\|--install\|--uninstall]` | Print, install, or remove a rootless systemd user unit for `$w_pod` |
 | `w_logs [COMP] [OPTIONS]` | `podman logs` of a component (default `open-webui`), with its options, e.g. `-f`, `--tail 50` |
 | `w_exec COMP CMD...` | Run a command in a component (`-it` on a TTY, `-i` when piped) |
@@ -153,7 +153,7 @@ See [`.env.example`](.env.example) for a template with all defaults commented ou
 | `w_terminal_port` / `w_terminal_host_port` | `8000` / *(none)* | Open Terminal's port in the pod, and an optional host port for it |
 | `w_pod_ports` | `()` | More ports the pod publishes (on `w_bind`), for containers that join it, e.g. the neo4jpod project's databases: `(7474:7474 7687:7687)`. Fixed when the pod is created |
 | `w_desktop` / `w_desktop_target` / `w_vnc_rc` | *(none)* / *(none)* / `../vnc-desktop-podman/env.rc` | Desktop in the pod; with `w_desktop` set, `source env.rc` also loads vnc-desktop-podman's `d_*` commands for it (see above) |
-| `w_desktop_terminal` | `0` | Set `1` (with `w_desktop`) to seed the desktop's bare-metal `install_open_terminal` into `MACHINE_CONNECTIONS` |
+| `w_desktop_terminal` | `0` | Set `1` (with `w_desktop`) to seed the desktop's bare-metal `install_server_openterminal` into `MACHINE_CONNECTIONS` |
 | `w_tls` / `w_tls_port` / `w_tls_image` / `w_tls_cert` / `w_tls_key` | `0` / `3443` / `caddy:2-alpine` / *(auto)* / *(auto)* | HTTPS reverse proxy sidecar in front of Open WebUI (`https://<host>:$w_tls_port`) |
 | `w_mcpo` / `w_mcpo_port` / `w_mcpo_image` / `w_mcpo_config` / `w_run_opts_mcpo` | `0` / `8002` / `mcpo:main` / *(seeds `time`)* / `()` | MCP-to-OpenAPI proxy sidecar (`http://localhost:$w_mcpo_port`, optional `<pod>-mcpo-key` secret) |
 | `w_llama` / `w_llama_port` / `w_llama_image` / `w_llama_model` / `w_llama_models_dir` / `w_llama_args` / `w_run_opts_llama` | `0` / `8003` / `llama.cpp:server-cuda` / *(none)* / `~/.cache/llama.cpp` / `()` / `()` | Local `llama-server` sidecar, auto-wired as Open WebUI's OpenAI backend when `w_openai_url` is empty |
