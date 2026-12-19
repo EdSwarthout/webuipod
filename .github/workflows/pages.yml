@@ -1,0 +1,69 @@
+name: GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'README.md'
+      - 'docs/**'
+      - 'container/*/README.md'
+      - '.github/mkdocs.yml'
+      - '.github/favicon.svg'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.x'
+
+      - name: Install MkDocs Material
+        run: pip install --no-cache-dir "mkdocs<2" mkdocs-material
+
+      - name: Stage documentation files
+        run: |
+          rm -rf _site_docs
+          mkdir -p _site_docs/assets
+          cp README.md _site_docs/
+          cp .github/favicon.svg _site_docs/assets/favicon.svg
+          if [ -d docs ]; then
+            mkdir -p _site_docs/docs
+            (cd docs && find . -type f \( -name '*.md' -o -name '*.png' \) -exec cp --parents {} ../_site_docs/docs/ \;)
+          fi
+          for f in container/*/README.md; do
+            [ -f "$f" ] || continue
+            mkdir -p "_site_docs/$(dirname "$f")"
+            cp "$f" "_site_docs/$f"
+          done
+
+      - name: Build site
+        run: mkdocs build -f .github/mkdocs.yml
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

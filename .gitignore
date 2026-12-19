@@ -6,3 +6,6 @@ logs/
 # Editor lock files (Emacs)
 .#*
 *~
+# Generated MkDocs staging and output
+_site_docs/
+site/

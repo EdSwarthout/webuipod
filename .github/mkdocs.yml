@@ -1,0 +1,60 @@
+site_name: webuipod
+site_description: Open WebUI and Open Terminal in a rootless podman pod, optionally with a vnc-desktop-podman desktop
+site_url: https://edswarthout.github.io/webuipod/
+repo_url: https://github.com/EdSwarthout/webuipod
+repo_name: EdSwarthout/webuipod
+
+# Populated by .github/workflows/pages.yml (gitignored) so only docs
+# are staged, never .env or WIP/. Relative to .github/mkdocs.yml.
+docs_dir: ../_site_docs
+site_dir: ../site
+
+theme:
+  name: material
+  favicon: assets/favicon.svg
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.tracking
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - toc.follow
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - tables
+  - toc:
+      permalink: true
+
+plugins:
+  - search
+
+validation:
+  links:
+    # Links to non-doc repo files (LICENSE, .env.example, sibling repo) work on GitHub
+    not_found: info
+    unrecognized_links: ignore
+
+nav:
+  - Overview: README.md

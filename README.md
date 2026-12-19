@@ -4,6 +4,8 @@
 [Open Terminal](https://github.com/open-webui/open-terminal) together in one rootless
 podman pod. A [vnc-desktop-podman](../vnc-desktop-podman) desktop can join the same pod.
 
+**Documentation:** browse on [GitHub Pages](https://edswarthout.github.io/webuipod/).
+
 - **One network namespace.** Open WebUI reaches the terminal at `http://localhost:8000`.
   A desktop in the pod opens Open WebUI at `http://localhost:8080`. Only Open WebUI's
   port is published on the host, unless you publish more.
